@@ -1,0 +1,25 @@
+# ATTENTION : Dockerfile volontairement NON SECURISE pour demonstration pedagogique (Avant durcissement)
+# Anti-patterns illustres :
+# 1. Image de base lourde (~1 Go) contenant gcc, curl, git, etc.
+# 2. Secret expose en clair dans une couche ENV
+# 3. Absence de build multi-etapes
+# 4. Execution en tant que root (UID 0)
+
+FROM python:3.12
+
+WORKDIR /app
+
+# Anti-pattern : secret hardcode visible via `docker history` ou `docker inspect`
+ENV API_ADMIN_SECRET=super-secret-password-12345
+ENV DATABASE_URL=sqlite:///./docker_audit.db
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Anti-pattern : copie tout le contexte sans filtrage strict
+COPY . .
+
+EXPOSE 8000
+
+# Anti-pattern : pas de USER non-root ni de HEALTHCHECK
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,0 +1,195 @@
+openapi: 3.1.0
+info:
+  title: Docker Security Audit API
+  version: 1.0.0
+  description: >
+    API REST d'inventaire et d'audit de securite des images Docker
+    (comparaison d'images vulnerables vs durcies, scores CIS et suivi CVE).
+paths:
+  /health:
+    get:
+      tags: [Operations]
+      summary: Verification de l'etat du service
+      responses:
+        "200":
+          description: Service operationnel
+  /ready:
+    get:
+      tags: [Operations]
+      summary: Verification de la disponibilite base de donnees
+      responses:
+        "200":
+          description: Base de donnees connectee
+  /api/v1/images:
+    get:
+      tags: [Docker Images]
+      summary: Lister les images Docker auditees
+      responses:
+        "200":
+          description: Liste des images
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DockerImageRead"
+    post:
+      tags: [Docker Images]
+      summary: Enregistrer une image Docker pour audit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DockerImageCreate"
+      responses:
+        "201":
+          description: Image enregistree
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DockerImageRead"
+  /api/v1/images/{image_id}:
+    parameters:
+      - name: image_id
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      tags: [Docker Images]
+      summary: Obtenir le detail d'une image
+      responses:
+        "200":
+          description: Detail de l'image
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DockerImageRead"
+        "404":
+          description: Image introuvable
+    patch:
+      tags: [Docker Images]
+      summary: Mettre a jour la posture d'une image
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DockerImageUpdate"
+      responses:
+        "200":
+          description: Image mise a jour
+    delete:
+      tags: [Docker Images]
+      summary: Supprimer une image
+      responses:
+        "204":
+          description: Image supprimee
+  /api/v1/images/{image_id}/compliance:
+    parameters:
+      - name: image_id
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      tags: [Docker Images]
+      summary: Generer le rapport de conformite detaille
+      responses:
+        "200":
+          description: Rapport de conformite CIS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplianceReport"
+  /api/v1/images/{image_id}/scans:
+    parameters:
+      - name: image_id
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      tags: [Security Scans]
+      summary: Lister les scans d'une image
+      responses:
+        "200":
+          description: Historique des scans
+    post:
+      tags: [Security Scans]
+      summary: Enregistrer un scan de vulnerabilites (Trivy / Docker Scout)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SecurityScanCreate"
+      responses:
+        "201":
+          description: Scan enregistre
+components:
+  schemas:
+    DockerImageCreate:
+      type: object
+      required: [name, tag, base_image, size_mb]
+      properties:
+        name: { type: string, example: docker-security-audit }
+        tag: { type: string, example: 1.0.0-secure }
+        base_image: { type: string, example: python:3.12-slim }
+        size_mb: { type: integer, example: 145 }
+        runs_as_root: { type: boolean, default: false }
+        uses_multistage: { type: boolean, default: true }
+        has_secrets_in_env: { type: boolean, default: false }
+        signed: { type: boolean, default: false }
+    DockerImageUpdate:
+      type: object
+      properties:
+        tag: { type: string }
+        base_image: { type: string }
+        size_mb: { type: integer }
+        runs_as_root: { type: boolean }
+        uses_multistage: { type: boolean }
+        has_secrets_in_env: { type: boolean }
+        signed: { type: boolean }
+    DockerImageRead:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        tag: { type: string }
+        base_image: { type: string }
+        size_mb: { type: integer }
+        runs_as_root: { type: boolean }
+        uses_multistage: { type: boolean }
+        has_secrets_in_env: { type: boolean }
+        signed: { type: boolean }
+        security_score: { type: integer }
+        compliance_status: { type: string, enum: [COMPLIANT, WARNING, NON_COMPLIANT] }
+        created_at: { type: string, format: date-time }
+    SecurityScanCreate:
+      type: object
+      properties:
+        scanner: { type: string, enum: [trivy, docker-scout, grype, hadolint], default: trivy }
+        critical_cves: { type: integer, default: 0 }
+        high_cves: { type: integer, default: 0 }
+        medium_cves: { type: integer, default: 0 }
+        low_cves: { type: integer, default: 0 }
+        summary: { type: string }
+    ComplianceReport:
+      type: object
+      properties:
+        image_id: { type: integer }
+        image_ref: { type: string }
+        security_score: { type: integer }
+        compliance_status: { type: string }
+        findings:
+          type: array
+          items:
+            type: object
+            properties:
+              rule_id: { type: string }
+              title: { type: string }
+              passed: { type: boolean }
+              severity: { type: string }
+              recommendation: { type: string }
