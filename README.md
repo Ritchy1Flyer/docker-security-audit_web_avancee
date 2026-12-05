@@ -1,115 +1,45 @@
-# Docker Security Audit API
+# Docker Security Audit API — Déploiement VM (Membre 1)
 
-Projet de démonstration et d'audit de sécurité des images Docker (FastAPI, PostgreSQL, Prometheus, Grafana, cAdvisor, Locust, CI/CD GitHub Actions & Jenkins).
+Branche dédiée au **Membre 1** (**Conteneurisation vs Virtualisation**) : déploiement direct de l'application sur une **Machine Virtuelle (VM)**, **sans Docker**, afin de comparer objectivement les ressources, le temps de démarrage et l'isolation face au conteneur du Membre 2.
 
 ---
 
-## 1. Démarrage rapide depuis zéro (sans Docker, pour développement & tests)
-
-### Prérequis
-- Python 3.12+
-- `git`
-- Docker & Docker Compose v2 (`docker compose`) pour la stack complète
-
-### Installation locale
+## Démarrage depuis zéro sur une VM (Linux / Ubuntu)
 
 ```bash
-# 1. Cloner ou entrer dans le dossier du projet
+# 1. Cloner cette branche sur la VM
+git clone -b membre-1/vm-sans-docker <URL_DU_REPO>
 cd docker-security-audit
 
 # 2. Créer et activer l'environnement virtuel Python
 python3 -m venv .venv
 source .venv/bin/activate
 
-# 3. Installer les dépendances (app + tests + lint + locust)
-pip install -r requirements-dev.txt
+# 3. Installer uniquement les dépendances applicatives (SQLite utilisé par défaut)
+pip install -r requirements.txt
 
-# 4. Lancer les tests automatisés et le linter
-ruff check app tests load_tests
-pytest -v
-
-# 5. Démarrer l'API en local (SQLite par défaut)
-uvicorn app.main:app --reload --port 8000
+# 4. Lancer l'API FastAPI directement sur la VM
+uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-Accéder à la documentation interactive (OpenAPI / Swagger) :
-- Swagger UI : [http://localhost:8000/docs](http://localhost:8000/docs)
-- OpenAPI JSON : [http://localhost:8000/openapi.json](http://localhost:8000/openapi.json)
-- Métriques Prometheus : [http://localhost:8000/metrics](http://localhost:8000/metrics)
+Accéder à l'API :
+- Swagger UI : `http://<IP-DE-LA-VM>:8000/docs`
+- Healthcheck : `http://<IP-DE-LA-VM>:8000/health`
 
 ---
 
-## 2. Démarrage complet avec Docker Compose (API + PostgreSQL + Observabilité)
+## Commandes de comparaison pour la démonstration (VM vs Conteneur)
 
 ```bash
-# 1. Copier le fichier d'environnement
-cp .env.example .env
+# Mémoire totale consommée par l'OS invité de la VM
+free -h
 
-# 2. Construire et démarrer l'API durcie, PostgreSQL, Prometheus, cAdvisor et Grafana
-docker compose up -d --build
+# Espace disque occupé par la VM / le système
+df -h
 
-# 3. Vérifier l'état des conteneurs
-docker compose ps
-```
+# Noyau Linux de la VM
+uname -r
 
-### Accès aux services
-| Service | URL | Identifiants par défaut |
-| :--- | :--- | :--- |
-| **API FastAPI (Swagger)** | `http://localhost:8000/docs` | — |
-| **Grafana (Dashboard)** | `http://localhost:3000` | `admin` / `change_me_grafana_2026` |
-| **Prometheus** | `http://localhost:9090` | — |
-| **cAdvisor** | `http://localhost:8080` | — |
-
----
-
-## 3. Lancer les tests de charge (Locust)
-
-Avec Docker Compose (profil `loadtest`) :
-
-```bash
-docker compose --profile loadtest up -d locust
-```
-
-Puis ouvrir [http://localhost:8089](http://localhost:8089), configurer par exemple `10` utilisateurs et `2` spawn rate, et observer les métriques en direct dans Grafana.
-
-Ou en ligne de commande (mode headless) depuis votre `.venv` :
-
-```bash
-locust -f load_tests/locustfile.py --host http://localhost:8000 --headless -u 15 -r 3 -t 30s
-```
-
----
-
-## 4. Tests de sécurité (à exécuter vous-même)
-
-Consultez le guide détaillé dans [docs/SECURITY_REPORT.md](docs/SECURITY_REPORT.md) contenant toutes les commandes prêtes à l'emploi (`docker build`, `docker history`, `docker run ... id`, `Trivy`, `Hadolint`, `Docker Scout`).
-
----
-
-## 5. Structure & Livrables du dépôt
-
-- `app/` : Code source FastAPI, modèles SQLAlchemy, moteur de conformité CIS
-- `tests/` : Tests unitaires et d'intégration (`pytest`)
-- `load_tests/` : Script de test de charge (`locustfile.py`)
-- `Dockerfile.vulnerable` & `Dockerfile.secure` : Comparatif avant/après durcissement
-- `docker-compose.yml` : Stack complète avec réseau `backend` interne et conteneur durci
-- `monitoring/` : Configuration Prometheus + Dashboard Grafana pré-provisionné
-- `.github/workflows/ci-security.yml` & `Jenkinsfile` : Pipelines CI/CD avec scan Trivy
-- `docs/BACKLOG.md` : Backlog produit et User Stories
-- `docs/ARCHITECTURE.md` : Schéma d'architecture Mermaid et choix de sécurité
-- `docs/openapi.yaml` & `docs/openapi.json` : Contrat OpenAPI 3.1
-- `docs/SECURITY_REPORT.md` : Rapport de sécurité et commandes de vérification
-- `docs/DEMO_SCRIPT.md` : Conducteur de démonstration (15–20 min)
-
----
-
-## 6. Publier sur GitHub
-
-```bash
-git init
-git add .
-git commit -m "feat: initial Docker Security Audit project with CI/CD and observability"
-git branch -M main
-git remote add origin https://github.com/<votre-utilisateur>/docker-security-audit.git
-git push -u origin main
+# Processus Uvicorn tournant directement sur l'OS de la VM
+ps aux | grep uvicorn
 ```
