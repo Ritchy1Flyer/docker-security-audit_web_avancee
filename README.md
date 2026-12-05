@@ -1,115 +1,109 @@
-# Docker Security Audit API
+# Sécurité des images Docker & Conteneurisation vs Virtualisation
 
-Projet de démonstration et d'audit de sécurité des images Docker (FastAPI, PostgreSQL, Prometheus, Grafana, cAdvisor, Locust, CI/CD GitHub Actions & Jenkins).
+**Projet de Développement Web Avancée (M2)**  
+**Binôme :** Tacko Ciss (Membre 1 — *Conteneurisation vs Virtualisation*) & Diegane Seck (Membre 2 — *Sécurité des images Docker*)
+
+> Ce dépôt contient l'API **Docker Security Audit** (FastAPI + PostgreSQL), le comparatif de durcissement (`Dockerfile.vulnerable` vs `Dockerfile.secure`), la stack d'observabilité (Prometheus, cAdvisor, Grafana), les tests automatisés et de charge (Pytest, Locust), les pipelines CI/CD (GitHub Actions, Jenkins), les rapports d'audit réels ainsi que la présentation finale.  
+> La branche `membre-1/vm-sans-docker` contient le socle applicatif isolé pour le déploiement sur VM sans Docker.
 
 ---
 
-## 1. Démarrage rapide depuis zéro (sans Docker, pour développement & tests)
+## Architecture du projet
+
+![Architecture Docker Security Audit](docs/architecture.svg)
+
+Voir les détails techniques et la source Excalidraw dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+---
+
+## 1. Démarrage rapide avec Docker Compose (recommandé)
 
 ### Prérequis
-- Python 3.12+
-- `git`
-- Docker & Docker Compose v2 (`docker compose`) pour la stack complète
+- Docker & Docker Compose v2 (`docker compose`) — ou ouverture directe dans **GitHub Codespaces** via [.devcontainer/devcontainer.json](.devcontainer/devcontainer.json).
 
-### Installation locale
+### Lancement de la stack complète
 
 ```bash
-# 1. Cloner ou entrer dans le dossier du projet
-cd docker-security-audit
+# 1. Cloner le dépôt
+git clone https://github.com/Ritchy1Flyer/docker-security-audit_web_avancee.git
+cd docker-security-audit_web_avancee
 
-# 2. Créer et activer l'environnement virtuel Python
-python3 -m venv .venv
-source .venv/bin/activate
-
-# 3. Installer les dépendances (app + tests + lint + locust)
-pip install -r requirements-dev.txt
-
-# 4. Lancer les tests automatisés et le linter
-ruff check app tests load_tests
-pytest -v
-
-# 5. Démarrer l'API en local (SQLite par défaut)
-uvicorn app.main:app --reload --port 8000
-```
-
-Accéder à la documentation interactive (OpenAPI / Swagger) :
-- Swagger UI : [http://localhost:8000/docs](http://localhost:8000/docs)
-- OpenAPI JSON : [http://localhost:8000/openapi.json](http://localhost:8000/openapi.json)
-- Métriques Prometheus : [http://localhost:8000/metrics](http://localhost:8000/metrics)
-
----
-
-## 2. Démarrage complet avec Docker Compose (API + PostgreSQL + Observabilité)
-
-```bash
-# 1. Copier le fichier d'environnement
+# 2. Copier les variables d'environnement
 cp .env.example .env
 
-# 2. Construire et démarrer l'API durcie, PostgreSQL, Prometheus, cAdvisor et Grafana
+# 3. Construire et démarrer l'API durcie, PostgreSQL, Prometheus, cAdvisor et Grafana
 docker compose up -d --build
 
-# 3. Vérifier l'état des conteneurs
+# 4. Vérifier l'état des conteneurs (audit-api et audit-postgres doivent être healthy)
 docker compose ps
 ```
 
 ### Accès aux services
+
 | Service | URL | Identifiants par défaut |
 | :--- | :--- | :--- |
-| **API FastAPI (Swagger)** | `http://localhost:8000/docs` | — |
-| **Grafana (Dashboard)** | `http://localhost:3000` | `admin` / `change_me_grafana_2026` |
-| **Prometheus** | `http://localhost:9090` | — |
-| **cAdvisor** | `http://localhost:8080` | — |
+| **API FastAPI (Swagger / OpenAPI)** | `http://localhost:8000/docs` | - |
+| **Grafana (Dashboard Observabilité)** | `http://localhost:3000` | `admin` / `change_me_grafana_2026` |
+| **Prometheus** | `http://localhost:9090` | - |
+| **cAdvisor** | `http://localhost:8080` | - |
 
 ---
 
-## 3. Lancer les tests de charge (Locust)
-
-Avec Docker Compose (profil `loadtest`) :
+## 2. Démarrage en local (sans Docker) & Tests automatisés
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+
+# Analyse statique et tests unitaires / d'intégration
+ruff check app tests load_tests
+pytest -v
+
+# Démarrage local (SQLite par défaut)
+uvicorn app.main:app --reload --port 8000
+```
+
+---
+
+## 3. Tests de charge (Locust)
+
+```bash
+# Lancer Locust avec Docker Compose (interface web sur http://localhost:8089)
 docker compose --profile loadtest up -d locust
 ```
 
-Puis ouvrir [http://localhost:8089](http://localhost:8089), configurer par exemple `10` utilisateurs et `2` spawn rate, et observer les métriques en direct dans Grafana.
-
-Ou en ligne de commande (mode headless) depuis votre `.venv` :
-
+Ou en mode CLI headless depuis le `.venv` :
 ```bash
 locust -f load_tests/locustfile.py --host http://localhost:8000 --headless -u 15 -r 3 -t 30s
 ```
 
 ---
 
-## 4. Tests de sécurité (à exécuter vous-même)
+## 4. Résultats de l'audit de sécurité (`rapport_de_securite/`)
 
-Consultez le guide détaillé dans [docs/SECURITY_REPORT.md](docs/SECURITY_REPORT.md) contenant toutes les commandes prêtes à l'emploi (`docker build`, `docker history`, `docker run ... id`, `Trivy`, `Hadolint`, `Docker Scout`).
+Les scans exécutés sur les deux images (`Dockerfile.vulnerable` vs `Dockerfile.secure`) sont archivés dans [rapport_de_securite/](rapport_de_securite/) et documentés dans [docs/SECURITY_REPORT.md](docs/SECURITY_REPORT.md) :
 
----
-
-## 5. Structure & Livrables du dépôt
-
-- `app/` : Code source FastAPI, modèles SQLAlchemy, moteur de conformité CIS
-- `tests/` : Tests unitaires et d'intégration (`pytest`)
-- `load_tests/` : Script de test de charge (`locustfile.py`)
-- `Dockerfile.vulnerable` & `Dockerfile.secure` : Comparatif avant/après durcissement
-- `docker-compose.yml` : Stack complète avec réseau `backend` interne et conteneur durci
-- `monitoring/` : Configuration Prometheus + Dashboard Grafana pré-provisionné
-- `.github/workflows/ci-security.yml` & `Jenkinsfile` : Pipelines CI/CD avec scan Trivy
-- `docs/BACKLOG.md` : Backlog produit et User Stories
-- `docs/ARCHITECTURE.md` : Schéma d'architecture Mermaid et choix de sécurité
-- `docs/openapi.yaml` & `docs/openapi.json` : Contrat OpenAPI 3.1
-- `docs/SECURITY_REPORT.md` : Rapport de sécurité et commandes de vérification
-- `docs/DEMO_SCRIPT.md` : Conducteur de démonstration (15–20 min)
+| Contrôle | `Dockerfile.vulnerable` | `Dockerfile.secure` | Rapport archivé |
+| :--- | :--- | :--- | :--- |
+| **Hadolint** | Alerte `DL3064` (secret en `ENV`) | 0 alerte de secret ni `root` | [hadolint-vulnerable.txt](rapport_de_securite/hadolint-vulnerable.txt) / [hadolint-secure.txt](rapport_de_securite/hadolint-secure.txt) |
+| **Trivy (CVE OS)** | **401** (`395 HIGH`, **6 CRITICAL**) | **54** (`54 HIGH`, **0 CRITICAL**) | [trivy-vulnerable.txt](rapport_de_securite/trivy-vulnerable.txt) / [trivy-secure.txt](rapport_de_securite/trivy-secure.txt) |
+| **Secret exposé** | `API_ADMIN_SECRET` lisible via `docker history` | Aucun secret dans les couches | [secret-vulnerable.txt](rapport_de_securite/secret-vulnerable.txt) |
+| **Ruff & Pytest** | - | `All checks passed!` / `4 passed` | [ruff-report.txt](rapport_de_securite/ruff-report.txt) / [pytest-report.txt](rapport_de_securite/pytest-report.txt) |
 
 ---
 
-## 6. Publier sur GitHub
+## 5. Livrables du dépôt
 
-```bash
-git init
-git add .
-git commit -m "feat: initial Docker Security Audit project with CI/CD and observability"
-git branch -M main
-git remote add origin https://github.com/<votre-utilisateur>/docker-security-audit.git
-git push -u origin main
-```
+| Livrable | Emplacement |
+| :--- | :--- |
+| **Présentation finale (15 diapositives)** | [docs/Presentation_Complete_Docker_VM.pptx](docs/Presentation_Complete_Docker_VM.pptx) |
+| **Code source API FastAPI** | [app/](app/) |
+| **Dockerfiles & Compose durci** | [Dockerfile.vulnerable](Dockerfile.vulnerable), [Dockerfile.secure](Dockerfile.secure), [docker-compose.yml](docker-compose.yml) |
+| **Contrat OpenAPI 3.1** | [docs/openapi.yaml](docs/openapi.yaml) |
+| **Backlog & User Stories** | [docs/BACKLOG.md](docs/BACKLOG.md) |
+| **Architecture & Excalidraw** | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/architecture.excalidraw](docs/architecture.excalidraw) |
+| **Tests automatisés & charge** | [tests/](tests/), [load_tests/locustfile.py](load_tests/locustfile.py) |
+| **Observabilité (Prometheus / Grafana)** | [monitoring/](monitoring/) |
+| **Pipelines CI/CD** | [.github/workflows/ci-security.yml](.github/workflows/ci-security.yml), [Jenkinsfile](Jenkinsfile) |
+| **Rapports de sécurité & Guide** | [rapport_de_securite/](rapport_de_securite/), [docs/SECURITY_REPORT.md](docs/SECURITY_REPORT.md), [docs/TECH_GUIDE.md](docs/TECH_GUIDE.md), [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) |
