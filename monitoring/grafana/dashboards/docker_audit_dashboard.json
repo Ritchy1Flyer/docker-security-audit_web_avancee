@@ -34,26 +34,26 @@
     },
     {
       "id": 3,
-      "title": "Utilisation CPU des conteneurs (cAdvisor)",
+      "title": "Utilisation CPU (cAdvisor / API)",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
       "targets": [
         {
-          "expr": "sum(rate(container_cpu_usage_seconds_total{id=~\"/docker/.+\"}[1m])) by (id)",
-          "legendFormat": "{{id}}",
+          "expr": "sum(rate(container_cpu_usage_seconds_total{id=~\"/docker.*\"}[1m])) by (id) or rate(process_cpu_seconds_total{job=\"docker-security-audit-api\"}[1m])",
+          "legendFormat": "CPU {{id}}{{job}}",
           "refId": "A"
         }
       ]
     },
     {
       "id": 4,
-      "title": "Memoire RSS des conteneurs (Mo)",
+      "title": "Memoire RSS (Mo)",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
       "targets": [
         {
-          "expr": "container_memory_working_set_bytes{id=~\"/docker/.+\"} / 1024 / 1024",
-          "legendFormat": "{{id}}",
+          "expr": "(container_memory_working_set_bytes{id=~\"/docker.*\"} / 1024 / 1024) or (process_resident_memory_bytes{job=\"docker-security-audit-api\"} / 1024 / 1024)",
+          "legendFormat": "RAM {{id}}{{job}}",
           "refId": "A"
         }
       ]
